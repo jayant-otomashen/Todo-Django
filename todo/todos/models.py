@@ -1,21 +1,41 @@
 from django.db import models
 from django.contrib.auth.hashers import make_password, check_password
 
+
+class Role(models.Model):
+    name = models.CharField(max_length=10,unique=True)
+
+    def __str__(self):
+        return self.name
+    
+
+class Permission(models.Model):
+    codename = models.CharField(max_length=50, unique=True)
+
+    def __str__(self):
+        return self.codename
+    
+
+class RolePermission(models.Model):
+    role = models.ForeignKey(Role, on_delete=models.CASCADE)
+    permission = models.ForeignKey(Permission, on_delete=models.CASCADE)
+
+    class Meta:
+        unique_together = ('role', 'permission')
+
+
+
 # Custom User table instead of using Django's internal User module
 class CustomUser(models.Model):
-    ROLE_CHOICES = (
-        ('admin', 'Admin'),
-        ('user', 'User'),
-    )
-
+    
     name = models.CharField(max_length=100)
     email = models.EmailField(unique=True)
     phone = models.CharField(max_length=15)
     password = models.CharField(max_length=255)
-    role = models.CharField(
-        max_length=10,
-        choices=ROLE_CHOICES,
-        default='user'
+    role = models.ForeignKey(
+        Role,
+        on_delete=models.PROTECT,
+        related_name='customuser'
     )
 
     def set_password(self, raw_password):
@@ -31,7 +51,9 @@ class CustomUser(models.Model):
         return f"{self.email} ({self.role})"
 
 
+
 class Todo(models.Model):
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE)
     title = models.CharField(max_length=200)
     completed = models.BooleanField(default=False)
+

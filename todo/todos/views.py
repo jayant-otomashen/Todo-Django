@@ -9,7 +9,8 @@ from .models import Todo
 from .models import CustomUser
 from .jwt_utils import generate_jwt
 
-from .permissions import require_auth,is_admin
+from .permissions import has_permission
+from todos.models import Role
 
 
 
@@ -18,11 +19,13 @@ def register_user(request):
     if request.method == 'POST':
         data = json.loads(request.body)
 
-        role = data.get('role','user')
+        role_name = data.get('role', 'user')
 
-        if role not in ['admin','user']:
+        try:
+            role = Role.objects.get(name=role_name)
+        except Role.DoesNotExist:
             return JsonResponse(
-                {'error': "Invalid Role"},
+                {'error': 'Invalid role'},
                 status=400
             )
 
@@ -37,7 +40,7 @@ def register_user(request):
 
         return JsonResponse(
             {'message': 'User registered',
-             'role' : user.role
+             'role' : user.role.name
             })
 
 
@@ -72,18 +75,19 @@ def logout_user(request):
 
 @csrf_exempt
 def todo_list(request):
-    auth_error = require_auth(request)
-    if auth_error:
-        return auth_error
 
     user = request.user
 
     #READ
     if request.method == 'GET':
-        if is_admin(user):
-            todos = Todo.objects.all()
-        else:
-            todos = Todo.objects.filter(user=user)
+        if not has_permission(user,'todo_read'):
+            return JsonResponse({'error': 'Forbidden'}, status=403)
+        
+        todos = (
+            Todo.objects.all()
+            if user.role.name == 'admin'
+            else Todo.objects.filter(user=user)
+        )
         
         return JsonResponse(
             list(todos.values()),
@@ -92,69 +96,53 @@ def todo_list(request):
     
     #CREATE
     elif request.method == 'POST':
+
+        if not has_permission(user, 'todo_create'):
+            return JsonResponse({'error': 'Forbidden'}, status=403)
+
         data = json.loads(request.body)
+        
+        target_user = user
 
-        if is_admin(user):
-            target_user_id = data.get('user_id')
-            if not target_user_id:
-                return JsonResponse(
-                    {'error': 'user_id required for admin'},
-                    status=400
-                )
-
-            try:
-                target_user = CustomUser.objects.get(id=target_user_id)
-            except CustomUser.DoesNotExist:
-                return JsonResponse(
-                    {'error': 'Target user not found'},
-                    status=404
-                )
-        else:
-            target_user = user
+        if user.role.name == 'admin' and 'user_id' in data:
+            target_user = CustomUser.objects.get(id=data['user_id'])
 
         todo = Todo.objects.create(
             user=user,
             title=data['title']
         )
 
-        return JsonResponse({'message': 'Todo created','todo_id': todo.id})
+        return JsonResponse({'message': 'Todo created','todo_id': todo.id},status= 200)
 
 
 
 @csrf_exempt
 def todo_detail(request, todo_id):
-    auth_error = require_auth(request)
-    if auth_error:
-         return auth_error
-   
     user = request.user
 
     try:
-        if is_admin(user):
-            todo = Todo.objects.get(id=todo_id)
-        else:
-            todo = Todo.objects.get(id=todo_id, user=request.user)
-    
-    
+        todo = (
+            Todo.objects.get(id=todo_id)
+            if user.role.name == 'admin'
+            else Todo.objects.get(id=todo_id, user=user)
+        )
     except Todo.DoesNotExist:
         return JsonResponse({'error': 'Not found'}, status=404)
 
-
-    #UPDATE
     if request.method == 'PUT':
+        if not has_permission(user, 'todo_update'):
+            return JsonResponse({'error': 'Forbidden'}, status=403)
+
         data = json.loads(request.body)
         todo.title = data.get('title', todo.title)
         todo.completed = data.get('completed', todo.completed)
         todo.save()
-        return JsonResponse({'message': 'Updated'})
-    
 
-    #DELETE(ONLY ADMIN)
+        return JsonResponse({'message': 'Updated'})
+
     elif request.method == 'DELETE':
-        if not is_admin(user):
-            return JsonResponse(
-                {'error': 'Permission Denied'},
-                status = 403
-            )
+        if not has_permission(user, 'todo_delete'):
+            return JsonResponse({'error': 'Forbidden'}, status=403)
+
         todo.delete()
         return JsonResponse({'message': 'Deleted'})

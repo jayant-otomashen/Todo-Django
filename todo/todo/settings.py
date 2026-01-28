@@ -79,7 +79,7 @@ WSGI_APPLICATION = 'todo.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'django-todo',
+        'NAME': 'django_todo',
         'USER': 'postgres',
         'PASSWORD': 'admin',
         'HOST': 'localhost',

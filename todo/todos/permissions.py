@@ -1,12 +1,7 @@
-from django.http import JsonResponse
+from todos.models import RolePermission
 
-def require_auth(request):
-    if request.user is None:
-        return JsonResponse(
-            {'error': 'Authentication required'},
-            status= 401
-        )
-    return None
-
-def is_admin(user):
-    return user.role == 'admin'
+def has_permission(user, permission_codename):
+    return RolePermission.objects.filter(
+        role=user.role,
+        permission__codename=permission_codename
+    ).exists()
