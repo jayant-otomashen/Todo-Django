@@ -27,16 +27,14 @@ class RolePermission(models.Model):
 
 # Custom User table instead of using Django's internal User module
 class CustomUser(models.Model):
-    
     name = models.CharField(max_length=100)
     email = models.EmailField(unique=True)
     phone = models.CharField(max_length=15)
     password = models.CharField(max_length=255)
-    role = models.ForeignKey(
-        Role,
-        on_delete=models.PROTECT,
-        related_name='customuser'
-    )
+    role = models.ForeignKey(Role, on_delete=models.PROTECT)
+
+    # Required for DRF
+    is_active = models.BooleanField(default=True)
 
     def set_password(self, raw_password):
         self.password = make_password(raw_password)
@@ -44,11 +42,9 @@ class CustomUser(models.Model):
     def check_password(self, raw_password):
         return check_password(raw_password, self.password)
 
-    def is_admin(self):
-        return self.role == 'admin'
-
     def __str__(self):
-        return f"{self.email} ({self.role})"
+        return self.email
+
 
 
 

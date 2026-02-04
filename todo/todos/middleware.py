@@ -14,13 +14,9 @@ class JWTAuthenticationMiddleware:
 
         if auth_header and auth_header.startswith('Bearer '):
             token = auth_header.split(' ')[1]
-            payload = decode_jwt(token)
+            user = decode_jwt(token)
+            if user:
+                request.user = user
 
-            if payload:
-                try:
-                    user = CustomUser.objects.get(id=payload['user_id'])
-                    request.user = user
-                except CustomUser.DoesNotExist:
-                    pass
 
         return self.get_response(request)
